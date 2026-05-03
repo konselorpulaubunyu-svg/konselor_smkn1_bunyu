@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Information about a student",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nomor": { "type": "string" },
+        "nama": { "type": "string" },
+        "jurusan": { "type": "string" },
+        "tingkat": { "type": "string" }
+      },
+      "required": ["id", "nomor", "nama", "jurusan", "tingkat"]
+    },
+    "Attachment": {
+      "title": "Attachment",
+      "description": "File attachment data",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "size": { "type": "number" },
+        "data": { "type": "string" },
+        "url": { "type": "string" }
+      },
+      "required": ["name", "type", "size"]
+    },
+    "StudentRecord": {
+      "title": "Student Record",
+      "description": "Violation or counseling record for a student",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentNomor": { "type": "string" },
+        "studentNama": { "type": "string" },
+        "studentJurusan": { "type": "string" },
+        "studentTingkat": { "type": "string" },
+        "category": { "type": "string", "enum": ["Pelanggaran", "Bimbingan"] },
+        "subCategory": { "type": "string" },
+        "date": { "type": "string" },
+        "notes": { "type": "string" },
+        "handlingMethod": { "type": "string" },
+        "attachments": {
+          "type": "array",
+          "items": { "$ref": "#/entities/Attachment" }
+        },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentNomor", "category", "date", "notes"]
+    },
+    "User": {
+      "title": "User",
+      "description": "System user account",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "fullName": { "type": "string" },
+        "recoveryPin": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["username", "password", "fullName", "recoveryPin"]
+    }
+  },
+  "firestore": {
+    "/users/{username}": {
+      "schema": "User",
+      "description": "Collection of counselor accounts"
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Collection of students in the school"
+    },
+    "/records/{recordId}": {
+      "schema": "StudentRecord",
+      "description": "Collection of all violation and counseling records"
+    }
+  }
+}

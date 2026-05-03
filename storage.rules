@@ -1,0 +1,11 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read: if true;
+      // Allow writes without mandatory Firebase Auth for now to ensure functionality
+      // but keep a strict 5MB limit per file.
+      allow write: if request.resource.size < 5 * 1024 * 1024;
+    }
+  }
+}
