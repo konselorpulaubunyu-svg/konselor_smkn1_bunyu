@@ -2,10 +2,17 @@ import React, { useState, useRef } from 'react';
 import { StudentRecord, Attachment } from '../types';
 import { Plus, Save, Download, FileText, Trash2, Pencil, Check, Printer, X as CloseIcon, Paperclip, Eye, File } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType } from 'docx';
+import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ImageRun } from 'docx';
 import { saveAs } from 'file-saver';
 import ReportView from './ReportView';
 import { useFirebase } from '../contexts/FirebaseContext';
+
+// Helper to fetch image data for docx
+const fetchImageAsArrayBuffer = async (url: string): Promise<ArrayBuffer> => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Failed to fetch image');
+  return await response.arrayBuffer();
+};
 
 interface PelanggaranProps {
   onNavigate: (view: string) => void;
@@ -241,28 +248,71 @@ export default function Pelanggaran({ onNavigate }: PelanggaranProps) {
   };
 
   const exportToWord = async () => {
-    const tableRows = [
-      new TableRow({
+    // Show loading or similar if needed
+    const headerRow = new TableRow({
+      children: [
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Tanggal", bold: true })] })] }),
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Kelas", bold: true })] })] }),
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Nama Siswa", bold: true })] })] }),
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Jurusan", bold: true })] })] }),
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Catatan", bold: true })] })] }),
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Penanganan", bold: true })] })] }),
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Dokumentasi", bold: true })] })] }),
+      ],
+    });
+
+    const dataRows = await Promise.all(filteredRecords.map(async (r) => {
+      const docElements: any[] = [];
+      
+      if (r.attachments && r.attachments.length > 0) {
+        for (const attachment of r.attachments) {
+          if (attachment.type.startsWith('image/')) {
+            try {
+              const imageUrl = attachment.url || attachment.data;
+              if (imageUrl) {
+                const imageData = await fetchImageAsArrayBuffer(imageUrl);
+                docElements.push(
+                  new Paragraph({
+                    children: [
+                      new ImageRun({
+                        data: imageData,
+                        transformation: {
+                          width: 100,
+                          height: 100,
+                        },
+                      } as any),
+                    ],
+                  })
+                );
+              }
+            } catch (err) {
+              console.error("Failed to add image to docx", err);
+              docElements.push(new Paragraph(`Error: ${attachment.name}`));
+            }
+          } else {
+            docElements.push(new Paragraph({
+              children: [new TextRun({ text: `File: ${attachment.name}`, size: 16, italics: true })]
+            }));
+          }
+        }
+      }
+
+      if (docElements.length === 0) {
+        docElements.push(new Paragraph("-"));
+      }
+
+      return new TableRow({
         children: [
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Tanggal", bold: true })] })] }),
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Kelas", bold: true })] })] }),
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Nama Siswa", bold: true })] })] }),
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Jurusan", bold: true })] })] }),
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Catatan", bold: true })] })] }),
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Penanganan", bold: true })] })] }),
-        ],
-      }),
-      ...filteredRecords.map(r => new TableRow({
-        children: [
-          new TableCell({ children: [new Paragraph(r.date)] }),
-          new TableCell({ children: [new Paragraph(r.studentTingkat)] }),
-          new TableCell({ children: [new Paragraph(r.studentNama)] }),
-          new TableCell({ children: [new Paragraph(r.studentJurusan)] }),
-          new TableCell({ children: [new Paragraph(r.notes)] }),
-          new TableCell({ children: [new Paragraph(r.handlingMethod || '-')] }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: r.date, size: 20 })] })] }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: r.studentTingkat, size: 20 })] })] }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: r.studentNama, size: 20, bold: true })] })] }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: r.studentJurusan, size: 20 })] })] }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: r.notes, size: 20 })] })] }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: r.handlingMethod || '-', size: 20 })] })] }),
+          new TableCell({ children: docElements }),
         ]
-      }))
-    ];
+      });
+    }));
 
     const doc = new Document({
       sections: [{
@@ -276,7 +326,7 @@ export default function Pelanggaran({ onNavigate }: PelanggaranProps) {
           }),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
-            rows: tableRows
+            rows: [headerRow, ...dataRows]
           })
         ],
       }],
